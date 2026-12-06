@@ -73,4 +73,16 @@ public class KafkaAdminController {
 		return kafkaAdminService.consultarConsumerGroup(groupId);
 	}
 
+	@DeleteMapping("/consumer-groups/{groupId}")
+	@ResponseStatus(HttpStatus.NO_CONTENT)
+	public void eliminarConsumerGroup(@PathVariable String groupId) {
+		kafkaAdminService.eliminarConsumerGroup(groupId);
+	}
+
+	@PostMapping("/consumer-groups/{groupId}/reset-offsets")
+	public Map<String, Object> resetearOffsets(@PathVariable String groupId) {
+		var offsets = kafkaAdminService.resetearOffsetsAlInicio(groupId);
+		return Map.of("groupId", groupId, "offsetsReseteados", offsets);
+	}
+
 }

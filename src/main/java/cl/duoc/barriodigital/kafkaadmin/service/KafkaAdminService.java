@@ -151,6 +151,49 @@ public class KafkaAdminService {
 		return new ConsumerGroupInfo(groupId, descripcion.state().toString(), offsets);
 	}
 
+	// Elimina un consumer group completo (debe estar inactivo, sin consumidores conectados):
+	// operación de mantención para dar de baja grupos obsoletos, p.ej. tras renombrar un servicio.
+	public void eliminarConsumerGroup(String groupId) {
+		exigirNoVacio(groupId, "groupId");
+		ejecutar(adminClient.deleteConsumerGroups(List.of(groupId)).all(),
+				"No se pudo eliminar el consumer group " + groupId + " (debe estar inactivo)");
+	}
+
+	// Resetea los offsets de un consumer group al inicio del log (OffsetSpec.earliest()) en
+	// todas las particiones que ya tiene registradas: permite reprocesar mensajes ya consumidos,
+	// p.ej. tras corregir un bug en el consumidor. Igual que "kafka-consumer-groups.sh
+	// --reset-offsets --to-earliest", el grupo debe estar inactivo o la operación falla.
+	public List<ConsumerGroupOffsetInfo> resetearOffsetsAlInicio(String groupId) {
+		exigirNoVacio(groupId, "groupId");
+
+		Map<TopicPartition, OffsetAndMetadata> offsetsActuales = ejecutar(
+				adminClient.listConsumerGroupOffsets(groupId).partitionsToOffsetAndMetadata(),
+				"No se pudo obtener los offsets de " + groupId);
+		if (offsetsActuales.isEmpty()) {
+			throw new RecursoNoEncontradoException(
+					"No existe el consumer group " + groupId + " o no tiene offsets registrados");
+		}
+
+		Map<TopicPartition, OffsetSpec> solicitudInicioDeLog = offsetsActuales.keySet().stream()
+				.collect(Collectors.toMap(tp -> tp, tp -> OffsetSpec.earliest()));
+		Map<TopicPartition, ListOffsetsResultInfo> iniciosDeLog = ejecutar(
+				adminClient.listOffsets(solicitudInicioDeLog).all(),
+				"No se pudo obtener el log start offset de " + groupId);
+
+		Map<TopicPartition, OffsetAndMetadata> nuevosOffsets = iniciosDeLog.entrySet().stream()
+				.collect(Collectors.toMap(Map.Entry::getKey, e -> new OffsetAndMetadata(e.getValue().offset())));
+
+		ejecutar(adminClient.alterConsumerGroupOffsets(groupId, nuevosOffsets).all(),
+				"No se pudo resetear los offsets de " + groupId + " (el grupo debe estar inactivo)");
+
+		return nuevosOffsets.entrySet().stream()
+				.map(entry -> new ConsumerGroupOffsetInfo(
+						entry.getKey().topic(), entry.getKey().partition(),
+						entry.getValue().offset(), entry.getValue().offset(), 0L))
+				.sorted((a, b) -> a.topic().equals(b.topic()) ? Integer.compare(a.particion(), b.particion()) : a.topic().compareTo(b.topic()))
+				.toList();
+	}
+
 	private Map<String, String> obtenerConfiguracion(String nombre) {
 		ConfigResource recurso = new ConfigResource(ConfigResource.Type.TOPIC, nombre);
 		Map<ConfigResource, Config> configs = ejecutar(adminClient.describeConfigs(List.of(recurso)).all(),
