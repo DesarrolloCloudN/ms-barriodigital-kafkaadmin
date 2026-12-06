@@ -5,7 +5,8 @@
 		"schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
 	},
 	"variable": [
-		{ "key": "baseUrl", "value": "http://13.223.237.146:8086" }
+		{ "key": "baseUrl", "value": "http://13.223.237.146:8086" },
+		{ "key": "consumerGroupPrueba", "value": "grupo-prueba-demo" }
 	],
 	"item": [
 		{
@@ -66,6 +67,22 @@
 				{
 					"name": "GET describir kafkaconsumer-auditoria-group (offsets/lag)",
 					"request": { "method": "GET", "url": "{{baseUrl}}/api/kafka/consumer-groups/kafkaconsumer-auditoria-group" }
+				},
+				{
+					"name": "POST resetear offsets de consumer group de prueba",
+					"request": {
+						"method": "POST",
+						"url": "{{baseUrl}}/api/kafka/consumer-groups/{{consumerGroupPrueba}}/reset-offsets",
+						"description": "Usar {{consumerGroupPrueba}} (un grupo de prueba vacio), NO los grupos reales kafkaconsumer-eventos-group / kafkaconsumer-auditoria-group, para no forzar el reprocesamiento de eventos ya consumidos durante la demo."
+					}
+				},
+				{
+					"name": "DELETE eliminar consumer group de prueba",
+					"request": {
+						"method": "DELETE",
+						"url": "{{baseUrl}}/api/kafka/consumer-groups/{{consumerGroupPrueba}}",
+						"description": "Usar {{consumerGroupPrueba}} (un grupo de prueba vacio), NO los grupos reales kafkaconsumer-eventos-group / kafkaconsumer-auditoria-group."
+					}
 				}
 			]
 		}
